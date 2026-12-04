@@ -1,0 +1,68 @@
+from pathlib import Path
+import re
+import pandas as pd
+
+DEFAULT_CSV = (
+    "Material_ID,Topic,Concept,Explanation,Keywords,Quiz_Question,Answer,Difficulty\n"
+    'S101,Python,Functions,"A function is a reusable block of code that performs a specific task. It can accept parameters and return a value.",function parameter return reusable,What keyword defines a function in Python?,def,Easy\n'
+    'S102,Python,Lists,"A list is an ordered and mutable collection that can store multiple items. List indexing starts at zero.",list mutable ordered index,Are Python lists mutable or immutable?,Mutable,Easy\n'
+    'S103,Artificial Intelligence,Machine Learning,"Machine learning is a branch of AI in which systems learn patterns from data to make predictions or decisions.",machine learning data patterns prediction,What do machine learning systems learn from?,Data,Easy\n'
+    'S104,Artificial Intelligence,Neural Networks,"A neural network is a computational model inspired by connected neurons. It contains layers of nodes that learn patterns through training.",neural network layers nodes training,What are the basic units in a neural network commonly called?,Nodes or neurons,Medium\n'
+    'S105,Data Science,Data Cleaning,"Data cleaning identifies and corrects missing, duplicate, inconsistent or inaccurate data before analysis.",data cleaning missing duplicate inconsistent,Name two problems addressed during data cleaning.,Missing values and duplicate records,Easy\n'
+    'S106,Data Science,Data Visualization,"Data visualization presents information graphically using charts and plots to reveal patterns, trends and comparisons.",visualization charts patterns trends,Which chart is useful for showing change over time?,Line chart,Easy\n'
+)
+
+csv_path = Path(__file__).resolve().parent / "experiment_13_study_materials.csv"
+if not csv_path.exists():
+    csv_path.write_text(DEFAULT_CSV, encoding="utf-8")
+
+df = pd.read_csv(csv_path)
+
+
+def tokenize(text):
+    return set(re.findall(r"[a-zA-Z]+", str(text).lower()))
+
+
+def retrieve_material(query):
+    query_words = tokenize(query)
+    scores = []
+    for _, row in df.iterrows():
+        searchable_text = " ".join([
+            str(row["Topic"]),
+            str(row["Concept"]),
+            str(row["Explanation"]),
+            str(row["Keywords"]),
+        ])
+        material_words = tokenize(searchable_text)
+        score = len(query_words & material_words) / max(len(query_words), 1)
+        scores.append(score)
+
+    best_index = scores.index(max(scores))
+    if scores[best_index] == 0:
+        return None, 0
+    return df.iloc[best_index], scores[best_index]
+
+
+def study_assistant(query):
+    material, score = retrieve_material(query)
+    if material is None:
+        print("No matching material found. Try another concept.")
+        return
+
+    print("\n----- PERSONALIZED STUDY NOTES -----")
+    print("Topic       :", material["Topic"])
+    print("Concept     :", material["Concept"])
+    print("Explanation :", material["Explanation"])
+    print("Match score :", round(score * 100, 2), "%")
+
+    print("\n----- QUICK QUIZ -----")
+    print("Question    :", material["Quiz_Question"])
+    print("Difficulty  :", material["Difficulty"])
+    print("Answer      :", material["Answer"])
+
+
+print("Available concepts:", ", ".join(df["Concept"].tolist()))
+query = input("\nEnter a topic or concept to study: ")
+study_assistant(query)
+print("\nStudy assistant session completed.")
+print("Note: Matching is based on CSV keyword overlap, not a live Generative AI model.")

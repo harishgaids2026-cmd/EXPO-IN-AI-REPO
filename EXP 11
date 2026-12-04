@@ -1,0 +1,97 @@
+from pathlib import Path
+import pandas as pd
+
+DEFAULT_CSV = (
+    "Example_ID,Technique,Role,Task,Input_Text,Example_Input,Example_Output\n"
+    'T101,Zero-Shot,Sentiment analyst,Classify review sentiment,"The delivery was quick and the product works perfectly.",, \n'
+    'T102,One-Shot,Customer feedback analyst,Classify review sentiment,"The battery stopped working after one day.","The service was excellent and helpful.",Positive\n'
+    'T103,Few-Shot,Product review analyst,Classify review sentiment,"The camera quality is poor and the screen is dull.","The package arrived early and I love the quality.",Positive\n'
+    'T104,Role-Based,Academic writing tutor,Rewrite the sentence professionally,"hey, send me the project file now",, \n'
+    'T105,Few-Shot,Support analyst,Classify ticket priority,"The application is unavailable for every user.","Login is slow for one user.",Low\n'
+)
+
+csv_path = Path(__file__).resolve().parent / "experiment_11_prompting_techniques.csv"
+if not csv_path.exists():
+    csv_path.write_text(DEFAULT_CSV.strip() + "\n", encoding="utf-8")
+
+df = pd.read_csv(csv_path)
+
+positive_words = {
+    "quick",
+    "perfectly",
+    "excellent",
+    "helpful",
+    "love",
+    "early",
+    "great",
+}
+negative_words = {
+    "poor",
+    "dull",
+    "stopped",
+    "broken",
+    "slow",
+    "unavailable",
+}
+
+
+def sentiment_demo(sentence):
+    words = set(
+        str(sentence).lower().replace(".", "").replace(",", "").split()
+    )
+    score = len(words & positive_words) - len(words & negative_words)
+    if score > 0:
+        return "Positive"
+    if score < 0:
+        return "Negative"
+    return "Neutral"
+
+
+def construct_prompt(row):
+    role = row["Role"]
+    task = row["Task"]
+    text = row["Input_Text"]
+    technique = row["Technique"]
+
+    if technique == "Zero-Shot":
+        return f"You are a {role}. {task}: {text}"
+    if technique == "One-Shot":
+        return (
+            f"You are a {role}. {task}. Example: "
+            f"{row['Example_Input']} -> {row['Example_Output']}. New input: {text}"
+        )
+    if technique == "Few-Shot":
+        return (
+            f"You are a {role}. {task}. Examples: "
+            "Excellent service -> Positive; Poor quality -> Negative. "
+            f"New input: {text}"
+        )
+    return f"Act as a {role}. {task}: {text}"
+
+
+print("---- ROLE-BASED AND EXAMPLE-BASED PROMPTING ----")
+for _, row in df.iterrows():
+    prompt = construct_prompt(row)
+    task_lower = str(row["Task"]).lower()
+    if "sentiment" in task_lower:
+        response = sentiment_demo(row["Input_Text"])
+    elif "priority" in task_lower:
+        response = (
+            "High"
+            if "unavailable" in str(row["Input_Text"]).lower()
+            else "Low"
+        )
+    else:
+        response = (
+            "Suggested rewrite: Please share the project file at your earliest "
+            "convenience."
+        )
+
+    print(f"\nID: {row['Example_ID']} | Technique: {row['Technique']}")
+    print("Constructed prompt:", prompt)
+    print("Python demonstration response:", response)
+
+print(
+    "\nDemonstration completed. Responses use predefined Python rules, not a "
+    "live LLM."
+)
